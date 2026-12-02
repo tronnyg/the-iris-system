@@ -8,6 +8,12 @@ Entries before 2026-10-18 `docs/architecture-and-adrs` were reconstructed from t
 
 ## [Unreleased]
 
+### Added
+- Voice engines Phonon 31M (CPU, no torch) and ZONOS3-Mini (C++/ggml server, CPU), `./setup.sh --tts phonon|zonos3`,
+  and a voice-engine dropdown in the web UI's Voice tab that swaps the engine live ([ADR-0035](docs/adr/0035-more-voice-engines-and-a-live-switch.md)).
+- Optional cloud brain through a signed-in CLI (`cli:claude`, `cli:codex:<model>`, `cli:opencode:<model>`), picked in the
+  Models tab for the session only; the night loops stay local ([ADR-0036](docs/adr/0036-optional-cloud-brain-through-a-signed-in-cli.md)).
+
 ### Fixed
 - Autopilot: after main moved (a supervisor fix), every night was discarded as "frozen file changed": the fence compared the
   worker's clone with the commit from before main was merged in, so main's own changes counted as the worker's. The starting

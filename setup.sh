@@ -2,7 +2,7 @@
 # IRIS setup. Idempotent and resumable: run it again any time; finished steps are skipped.
 #
 #   ./setup.sh                    everything (core, Ollama models, both voices, Whisper models)
-#   ./setup.sh --tts kokoro       only one voice engine (kokoro | chatterbox | both)
+#   ./setup.sh --tts kokoro       only one voice engine (kokoro | chatterbox | phonon | zonos3 | both)
 #   ./setup.sh --skip-models      create environments but download no models
 #   ./setup.sh --upgrade <venv>   upgrade packages in one venv (core | kokoro | chatterbox)
 #   ./setup.sh --timer            install the background learning timers (same as `iris jobs enable`)
@@ -138,6 +138,28 @@ install_kokoro() {
   "$P" -c "import en_core_web_sm" 2>/dev/null || run "$P" -m spacy download en_core_web_sm || warn "spaCy model download failed; Kokoro retries on first use"
 }
 
+install_phonon() {
+  say "Voice: Phonon 31M (CPU only, no torch)"
+  make_venv phonon || return 1
+  retry 3 run uv pip install --python "$REPO/.venvs/phonon/bin/python" ptts soundfile numpy || return 1
+}
+
+install_zonos3() {   # CPU build of Zyphra's C++/ggml server under .tools/ (cmake + Rust in user space, no sudo)
+  say "Voice: ZONOS3-Mini (CPU server, ~1.2 GB of weights)"
+  local T="$REPO/.tools" G="$REPO/.tools/zonos3/servers/ggml"
+  mkdir -p "$T"
+  [[ -x "$T/venv/bin/cmake" ]] || { run uv venv "$T/venv" && run uv pip install --python "$T/venv/bin/python" cmake ninja huggingface_hub; } || return 1
+  [[ -x "$T/cargo/bin/cargo" ]] || { run curl -sSf https://sh.rustup.rs -o "$T/rustup-init.sh" \
+    && RUSTUP_HOME="$T/rustup" CARGO_HOME="$T/cargo" run sh "$T/rustup-init.sh" -y --profile minimal --no-modify-path; } || return 1
+  [[ -d "$T/zonos3/.git" ]] || run git clone --depth 1 --recurse-submodules --shallow-submodules https://github.com/Zyphra/ZONOS3-Mini.git "$T/zonos3" || return 1
+  [[ -x "$G/build/zonos3-server" ]] || (cd "$G" && export PATH="$T/venv/bin:$T/cargo/bin:$PATH" RUSTUP_HOME="$T/rustup" CARGO_HOME="$T/cargo" \
+    && run cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release && run cmake --build build -j"$(nproc)") || return 1
+  (cd "$G" && run "$T/venv/bin/hf" download Zyphra/ZONOS3-Mini gguf/backbone-ptq.gguf gguf/zac-keep2.gguf gguf/spk-encoder.gguf \
+    --include 'gguf/voices/*' --local-dir .) || return 1
+  make_venv zonos3 || return 1
+  run uv pip install --python "$REPO/.venvs/zonos3/bin/python" numpy
+}
+
 install_chatterbox() {
   say "Voice: Chatterbox (torch 2.6.0 cu126)"
   make_venv chatterbox || return 1
@@ -162,6 +184,8 @@ LLM=$("$CORE" -c "from iris.config import Settings; print(Settings.load().model(
 JUDGE=$("$CORE" -c "from iris.config import Settings; print(Settings.load().pol('night.judge_model','qwen3:8b'))")
 TEACHER=$("$CORE" -c "from iris.config import Settings; print(Settings.load().pol('night.teacher_stt','large-v3-turbo'))")
 
+if [[ $TTS == zonos3 ]]; then install_zonos3 || fail "ZONOS3 install failed (see $LOG)"; fi
+if [[ $TTS == phonon ]]; then install_phonon || fail "Phonon install failed (see $LOG)"; fi
 if [[ $TTS == kokoro || $TTS == both ]]; then install_kokoro || fail "Kokoro install failed (see $LOG)"; fi
 
 if [[ $SKIP_MODELS == 0 ]]; then

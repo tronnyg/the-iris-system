@@ -8,7 +8,8 @@ i5-12400F, 15 GB RAM, Arch/Omarchy (Wayland), Python 3.11.
 
 ## Your role
 
-The runtime is local-only by design: never add a cloud API call to IRIS itself. IRIS's
+The runtime is local-only by design: never add a cloud API call to IRIS itself. The one opt-in exception is the
+session-only cloud brain through a signed-in CLI ([ADR-0036](docs/adr/0036-optional-cloud-brain-through-a-signed-in-cli.md)). IRIS's
 loops *measure* and record findings; you are the engineer the user runs when they want
 improvements. To improve IRIS, use `/improve` (`.claude/commands/improve.md`), which works from
 the data IRIS collected:

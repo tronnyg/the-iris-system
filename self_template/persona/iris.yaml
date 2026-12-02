@@ -63,6 +63,12 @@ delivery:
   kokoro:
     speed: {calm: 1.0, warm: 0.97, dry: 1.0, playful: 1.05, excited: 1.08, serious: 0.95, whisper: 0.9, sad: 0.9}
     pause_ms: {pause: 350, "long pause": 800}
+  phonon:
+    speed: {calm: 1.0, warm: 0.97, dry: 1.0, playful: 1.05, excited: 1.08, serious: 0.95, whisper: 0.9, sad: 0.9}
+    pause_ms: {pause: 350, "long pause": 800}
+  zonos3:
+    speed: {calm: 1.0, warm: 0.97, dry: 1.0, playful: 1.05, excited: 1.08, serious: 0.95, whisper: 0.9, sad: 0.9}
+    pause_ms: {pause: 350, "long pause": 800}
   chatterbox:
     native_events: [laugh, chuckle, sigh, gasp]   # turbo understands these tags directly
     pause_ms: {pause: 350, "long pause": 800}

@@ -10,4 +10,4 @@ this engine renders them. Adding a new voice model = adding one module here plus
 install script. Nothing else in IRIS needs to change.
 """
 
-ENGINES = ("kokoro", "chatterbox")
+ENGINES = ("kokoro", "chatterbox", "phonon", "zonos3")

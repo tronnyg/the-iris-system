@@ -191,6 +191,7 @@ Kept complete by `tests/test_docs.py`: a new module without a row here fails the
 | `iris/garble.py` | "did you say …?" for unsure Whisper transcripts | [02](02-listening.md) |
 | `iris/pipeline.py` | one turn: commands → fast path / lookups → LLM + tools → speech → trace | [01](01-runtime-turn.md) |
 | `iris/llm.py` | Ollama HTTP client (stream, JSON, capabilities, warm/unload) | [03](03-thinking.md) |
+| `iris/llm_cli.py` | optional cloud brain through a signed-in CLI (Claude Code, Codex, opencode), session only | [03](03-thinking.md) |
 | `iris/ollama_ctl.py` | IRIS's private Ollama instance and its config | [03](03-thinking.md) |
 | `iris/memory.py` | facts, lessons, episodes; prompt assembly; semantic + BM25 recall | [06](06-memory.md) |
 | `iris/actions.py` | forced/recovered search, list intent, false-claim detection, number grounding | [03](03-thinking.md) |
@@ -226,6 +227,8 @@ Kept complete by `tests/test_docs.py`: a new module without a row here fails the
 | `iris/tts/engines/__init__.py` | the engine contract | [04](04-speaking.md) |
 | `iris/tts/engines/kokoro.py` | Kokoro-82M engine | [04](04-speaking.md) |
 | `iris/tts/engines/chatterbox.py` | Chatterbox (turbo / original) engine | [04](04-speaking.md) |
+| `iris/tts/engines/phonon.py` | Phonon 31M engine (CPU only, no torch) | [04](04-speaking.md) |
+| `iris/tts/engines/zonos3.py` | ZONOS3-Mini engine (C++/ggml server, CPU) | [04](04-speaking.md) |
 | `iris/tts/engines/tone.py` | placeholder beep engine (tests) | [04](04-speaking.md) |
 | `iris/improve/__init__.py` | package marker | 08 |
 | `iris/improve/sleep.py` | after-session reflection: memory deltas, episodes, regression harvest | [08](08-learning-loops.md) |

@@ -59,3 +59,5 @@ decision was made.
 | [0032](0032-replay-benchmark-as-the-gate.md) | The replay benchmark is the gate for automated code changes | Accepted | 2026-10-18 |
 | [0033](0033-rule-mining-proposes-never-applies.md) | Rule mining proposes; it never applies | Accepted | 2026-10-19 |
 | [0034](0034-autopilot-supervisor-and-sandbox.md) | The autopilot is a supervisor outside the code it edits, with a sandbox and frozen referees | Accepted | 2026-10-19 |
+| [0035](0035-more-voice-engines-and-a-live-switch.md) | Phonon and ZONOS3-Mini as extra voice engines, switchable live | Accepted | 2026-12-02 |
+| [0036](0036-optional-cloud-brain-through-a-signed-in-cli.md) | An optional cloud brain through a signed-in CLI | Accepted | 2026-12-02 |

@@ -173,3 +173,11 @@ the history the model's tool calls fell from 4/8 to 0/8.)
   index; or your SearXNG (`tools.searxng_url` / `IRIS_SEARXNG`). Offline under `IRIS_OFFLINE`.
 * `wikipedia`, `exchange_rate`, `weather` (`tools/lookup.py`) and the list tools: see
   [05](05-commands-and-skills.md).
+
+## Optional cloud brain (signed-in CLI)
+
+`iris/llm_cli.py` (`CLIModel`, same methods as `Ollama`) runs each reply as one headless process of Claude Code,
+Codex or opencode in an empty scratch directory with tools off. Names: `cli:claude[:model]`, `cli:codex:<model>`,
+`cli:opencode:<provider/model>`. Chosen in the Models tab (`Session.use_cli_model`); it lasts for the session and is
+never saved to `pod.yaml`, so the night loops stay local. Tools use the text protocol; the local model is unloaded
+meanwhile. See [ADR-0036](../adr/0036-optional-cloud-brain-through-a-signed-in-cli.md).

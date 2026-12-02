@@ -15,7 +15,7 @@ resources:
 models:
   llm: {value: "qwen3:4b", tier: approve}
   stt: {value: "base.en", choices: [tiny.en, base.en, small.en, distil-small.en, moonshine/tiny, moonshine/base, small.en@gpu, large-v3-turbo@gpu], tier: auto}
-  tts_engine: {value: kokoro, choices: [kokoro, chatterbox], tier: approve}
+  tts_engine: {value: kokoro, choices: [kokoro, chatterbox, phonon, zonos3], tier: approve}
 
 knobs:
   vad.silence_ms:            {value: 700,  min: 350,  max: 1400, step: 50,   tier: auto}
@@ -80,6 +80,14 @@ tts:
     reference: null                   # path to a >5 s clip to clone; null = built-in voice
     temperature: 0.8
     exaggeration: 0.5                 # original only
+  phonon:
+    lang: en                          # Phonon 31M English; CPU only, no GPU memory, no emotion control
+    voice: null                       # null = the model's default voice
+    temperature: 0.3
+  zonos3:
+    device: cpu                       # cpu | gpu (gpu needs the CUDA build of the server, see setup.sh)
+    voice: "Savannah en American F 1" # label of one of the 27 default voices
+    temperature: 0.75
 
 targets:                              # what "good" means numerically
   first_audio_s: 1.5
