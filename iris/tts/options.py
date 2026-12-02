@@ -6,6 +6,7 @@ are load-time options, not per-sentence knobs."""
 
 from __future__ import annotations
 
+import os
 import re
 from pathlib import Path
 
@@ -15,35 +16,63 @@ from ..config import _render
 # key -> {label, kind: number|choice|text, min/max/step | choices}
 SCHEMA: dict[str, dict[str, dict]] = {
     "kokoro": {
-        "voice": {"label": "voice mix (name:percent,...)", "kind": "text"},
+        "voice": {"label": "voice", "kind": "mix"},
         "lang": {"label": "accent", "kind": "choice", "choices": ["a", "b"]},
     },
     "chatterbox": {
         "variant": {"label": "variant", "kind": "choice", "choices": ["turbo", "original"]},
         "temperature": {"label": "temperature", "kind": "number", "min": 0.1, "max": 1.5, "step": 0.05},
         "exaggeration": {"label": "exaggeration (original only)", "kind": "number", "min": 0.0, "max": 2.0, "step": 0.1},
-        "reference": {"label": "clone from clip (path)", "kind": "text"},
+        "reference": {"label": "voice to clone", "kind": "select"},
     },
     "phonon": {
-        "voice": {"label": "voice", "kind": "text"},
+        "voice": {"label": "voice", "kind": "select"},
         "temperature": {"label": "temperature", "kind": "number", "min": 0.0, "max": 1.0, "step": 0.05},
     },
     "zonos3": {
         "device": {"label": "device", "kind": "choice", "choices": ["cpu", "gpu"]},
-        "voice": {"label": "voice", "kind": "text"},
+        "voice": {"label": "voice", "kind": "select"},
         "temperature": {"label": "temperature", "kind": "number", "min": 0.1, "max": 1.2, "step": 0.05},
     },
 }
 
 
+def kokoro_voices() -> list[str]:
+    """Kokoro's voice names, from the downloaded model (empty if it isn't downloaded yet)."""
+    root = Path(os.environ.get("HF_HOME") or Path.home() / ".cache/huggingface") / "hub/models--hexgrad--Kokoro-82M"
+    return sorted({f.stem for f in root.glob("snapshots/*/voices/*.pt")})
+
+
+def clone_clips(root: Path) -> list[str]:
+    """Audio clips that can be cloned: whatever is in a `voices/` folder of the agent or the repo."""
+    found = []
+    for d in (root / "voices", paths.REPO / "voices"):
+        found += sorted(str(f) for f in d.glob("*") if f.suffix.lower() in (".wav", ".mp3", ".flac", ".ogg"))
+    return found
+
+
 def describe(settings, engine: str, voices: list[str] | None = None) -> list[dict]:
-    """Controls for one engine with their current values (`voices` = names the loaded engine reported)."""
+    """Controls for one engine with their current values (`voices` = names the loaded engine reported).
+    Every voice-like setting comes back as a list to pick from, so nothing has to be typed."""
     cur = settings.tts_options(engine)
     out = []
     for key, spec in SCHEMA.get(engine, {}).items():
         row = dict(spec, key=key, value=cur.get(key))
-        if key == "voice" and voices:
-            row["suggest"] = voices
+        if spec["kind"] == "mix":
+            row["choices"] = kokoro_voices() or sorted({p.split(":")[0] for p in str(cur.get(key) or "").split(",") if p})
+        elif spec["kind"] == "select":
+            if engine == "chatterbox":
+                opts = clone_clips(settings.root)
+                row["empty"] = "built-in voice"
+            else:
+                opts = list(voices or [])
+                row["empty"] = "default voice"
+            match = next((o for o in opts if o.lower() == str(cur.get(key) or "").lower()), None)
+            if match:
+                row["value"] = match
+            elif cur.get(key):
+                opts.insert(0, cur[key])
+            row["choices"] = opts
         out.append(row)
     return out
 
@@ -62,6 +91,8 @@ def coerce(engine: str, key: str, value):
             raise ValueError(f"{key} must be one of {spec['choices']}")
         return value
     v = str(value).strip()
+    if spec["kind"] == "mix" and not re.fullmatch(r"[\w]+(:\d+(\.\d+)?)?(,[\w]+(:\d+(\.\d+)?)?)*", v):
+        raise ValueError("voice must look like name:percent,name:percent")
     return v or None
 
 

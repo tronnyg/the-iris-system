@@ -15,7 +15,7 @@ Entries before 2026-10-18 `docs/architecture-and-adrs` were reconstructed from t
 - Voice switch: CPU-only engines (Phonon, ZONOS3) are no longer refused when the GPU is nearly full.
 
 ### Added
-- Voice tab: per-engine settings (voice, accent, temperature, exaggeration, clone clip, device); a change is saved to pod.yaml and reloads the engine.
+- Voice tab: per-engine settings as dropdowns and sliders, nothing to type (voice lists, Kokoro two-voice blend, clone clips); a change is saved to pod.yaml and reloads the engine.
 - Voice engines Phonon 31M (CPU, no torch) and ZONOS3-Mini (C++/ggml server, CPU), `./setup.sh --tts phonon|zonos3`,
   and a voice-engine dropdown in the web UI's Voice tab that swaps the engine live ([ADR-0035](docs/adr/0035-more-voice-engines-and-a-live-switch.md)).
 - Optional cloud brain through a signed-in CLI (`cli:claude`, `cli:codex:<model>`, `cli:opencode:<model>`), picked in the

@@ -38,3 +38,17 @@ def test_rejects_bad_values(root):
         options.set_option("chatterbox", "temperature", 9, root)
     with pytest.raises(KeyError):
         options.set_option("kokoro", "nope", 1, root)
+
+
+def test_voice_settings_are_lists_to_pick_from(root):
+    from iris.config import Settings
+    s = Settings.load(root) if hasattr(Settings, "load") else None
+    rows = {r["key"]: r for r in options.describe(s, "zonos3", ["savannah en american f 1"])}
+    assert rows["voice"]["choices"][0] and rows["voice"]["kind"] == "select"
+    assert options.describe(s, "kokoro")[0]["kind"] == "mix"
+
+
+def test_mix_validated(root):
+    assert options.set_option("kokoro", "voice", "af_heart:70,bf_emma:30", root)
+    with pytest.raises(ValueError):
+        options.set_option("kokoro", "voice", "bad voice!", root)

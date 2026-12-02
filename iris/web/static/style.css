@@ -201,3 +201,7 @@ body.solo .solo-btn::after { content: " · ESC"; }
   .cols3 { grid-template-columns: minmax(0, 1fr); }
 }
 @media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto !important; } }
+.knob select { width: 100%; }
+.mix { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 8px; }
+.mix input[type=range] { grid-column: 1; }
+.mix span { align-self: center; }

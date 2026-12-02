@@ -38,16 +38,7 @@
     sel.disabled = !m.tts || DEMO;
     const box = $("#tts-opts");
     if (!box.contains(document.activeElement)) {       // don't rebuild a control while it is being used
-      box.innerHTML = (i.tts_settings || []).map((o) => {
-        const id = `to-${o.key}`, v = o.value == null ? "" : o.value;
-        const ctl = o.kind === "choice"
-          ? `<select id="${id}" data-o="${esc(o.key)}">${o.choices.map((c) => `<option ${c === v ? "selected" : ""}>${esc(c)}</option>`).join("")}</select>`
-          : o.kind === "number"
-            ? `<input id="${id}" data-o="${esc(o.key)}" type="number" min="${o.min}" max="${o.max}" step="${o.step}" value="${v}">`
-            : `<input id="${id}" data-o="${esc(o.key)}" type="text" value="${esc(v)}"${o.suggest ? ` list="${id}-l"` : ""}>` +
-              (o.suggest ? `<datalist id="${id}-l">${o.suggest.map((c) => `<option value="${esc(c)}">`).join("")}</datalist>` : "");
-        return `<div class="knob"><label for="${id}"><span>${esc(o.label)}</span></label>${ctl}</div>`;
-      }).join("");
+      box.innerHTML = (i.tts_settings || []).map(ttsControl).join("");
     }
     $("#name").textContent = (i.name || "IRIS").toUpperCase();
     core.meta = { ...core.meta, model: (i.models || {}).llm || core.meta.model };
@@ -244,6 +235,24 @@
       `<div class="dim">No open findings. The night and idle jobs write them; act on them with Claude Code: /improve</div>`;
   }
   const KNOB_LABEL = { "tts.speed": "speed", "tts.volume_db": "volume dB", "tts.pitch_semitones": "pitch", "tts.expressiveness": "expression", "tts.sentence_gap_ms": "pause ms" };
+  function ttsControl(o) {
+    const id = `to-${o.key}`, v = o.value == null ? "" : String(o.value);
+    const sel = (opts, cur, attrs) => `<select ${attrs}>${opts.map(([val, txt]) => `<option value="${esc(val)}" ${val === cur ? "selected" : ""}>${esc(txt)}</option>`).join("")}</select>`;
+    let ctl;
+    if (o.kind === "choice") ctl = sel(o.choices.map((c) => [c, c]), v, `id="${id}" data-o="${esc(o.key)}"`);
+    else if (o.kind === "select") ctl = sel([["", `(${o.empty})`], ...o.choices.map((c) => [c, c.split("/").pop()])], v, `id="${id}" data-o="${esc(o.key)}"`);
+    else if (o.kind === "number") ctl = `<input id="${id}" data-o="${esc(o.key)}" type="range" min="${o.min}" max="${o.max}" step="${o.step}" value="${v}">`;
+    else if (o.kind === "mix") {
+      const [p1, p2] = v.split(",").map((x) => x.split(":"));
+      const a = p1 ? p1[0] : "", b = p2 ? p2[0] : "", pct = p2 ? Math.round(Number(p2[1] || 50)) : 0;
+      const list = o.choices.map((c) => [c, c]);
+      ctl = `<div class="mix" data-mix="${esc(o.key)}">` +
+        sel(list, a, `data-part="a"`) + sel([["", "(no blend)"], ...list], b, `data-part="b"`) +
+        `<input type="range" min="0" max="100" step="5" value="${pct}" data-part="pct"><span class="dim">${pct}% second</span></div>`;
+    } else ctl = `<input id="${id}" data-o="${esc(o.key)}" type="text" value="${esc(v)}">`;
+    const val = o.kind === "number" ? `<span id="tv-${id}">${v}</span>` : "";
+    return `<div class="knob"><label for="${id}"><span>${esc(o.label)}</span>${val}</label>${ctl}</div>`;
+  }
   let knobTimer = null;
   function knobs(k) {
     $("#knobs").innerHTML = Object.entries(k).map(([name, s]) =>
@@ -275,12 +284,25 @@
     $("#tts-note").textContent = "loading…";
     cmd({ cmd: "voice_engine", name: ev.target.value }).then((r) => { if (!r.ok) { $("#tts-note").textContent = r.error || "failed"; chips(); } });
   });
-  $("#tts-opts").addEventListener("change", (ev) => {
-    const el = ev.target.closest("[data-o]");
-    if (!el) return;
+  const sendOpt = (key, value) => {
     $("#tts-note").textContent = "reloading the voice…";
-    cmd({ cmd: "voice_option", key: el.dataset.o, value: el.type === "number" ? Number(el.value) : el.value })
-      .then((r) => { if (!r.ok) $("#tts-note").textContent = r.error || "failed"; });
+    cmd({ cmd: "voice_option", key, value }).then((r) => { if (!r.ok) $("#tts-note").textContent = r.error || "failed"; });
+  };
+  $("#tts-opts").addEventListener("input", (ev) => {      // live read-out while a slider moves
+    const el = ev.target, tv = el.id && $(`#tv-${el.id}`);
+    if (tv) tv.textContent = el.value;
+    const m = el.closest("[data-mix]");
+    if (m && el.dataset.part === "pct") m.querySelector("span").textContent = `${el.value}% second`;
+  });
+  $("#tts-opts").addEventListener("change", (ev) => {
+    const m = ev.target.closest("[data-mix]");
+    if (m) {
+      const a = m.querySelector('[data-part="a"]').value, b = m.querySelector('[data-part="b"]').value;
+      const pct = Number(m.querySelector('[data-part="pct"]').value);
+      return sendOpt(m.dataset.mix, b && pct ? `${a}:${100 - pct},${b}:${pct}` : a);
+    }
+    const el = ev.target.closest("[data-o]");
+    if (el) sendOpt(el.dataset.o, el.type === "range" ? Number(el.value) : el.value);
   });
   $("#mode-btn").addEventListener("click", () => cmd({ cmd: "mode" }));
   $("#wake-btn").addEventListener("click", () => cmd({ cmd: "wake" }));
