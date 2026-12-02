@@ -176,8 +176,8 @@ def check(engine: str, settings=None, llm=None, mem: tuple[int, int] | None = No
     """Can `engine` load now without running the GPU out of memory? If not, what to load instead.
     `reserve_mb`: memory already promised to something else that will load too (a GPU recogniser)."""
     mem = mem or gpu_memory()
-    if mem is None or engine == "tone":
-        return Verdict(engine)
+    if mem is None or engine == "tone" or engine_need_mb(engine, settings) == 0:
+        return Verdict(engine)          # runs on the CPU (phonon, zonos3): nothing to fit on the GPU
     free, total = mem
     llm_mb, resident = llm_need_mb(llm) if llm is not None else (0, True)
     extra = (0 if resident else llm_mb) + reserve_mb   # not yet in memory: it will claim its share too
