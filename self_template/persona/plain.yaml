@@ -23,6 +23,12 @@ delivery:
   kokoro:
     speed: {calm: 0.95, warm: 0.97, serious: 0.95}
     pause_ms: {pause: 350, "long pause": 800}
+  phonon:
+    speed: {calm: 0.95, warm: 0.97, serious: 0.95}
+    pause_ms: {pause: 350, "long pause": 800}
+  zonos3:
+    speed: {calm: 0.95, warm: 0.97, serious: 0.95}
+    pause_ms: {pause: 350, "long pause": 800}
   chatterbox:
     native_events: []
     pause_ms: {pause: 350, "long pause": 800}

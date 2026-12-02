@@ -18,7 +18,7 @@ from . import paths
 
 CONTEXT_MB = 300          # CUDA context each GPU process pays on top of its tensors
 HEADROOM_MB = 400         # kept free for the LLM's growing KV cache and the desktop
-DEFAULT_MB = {"kokoro": 800, "chatterbox": 3300, "tone": 0}      # worker peak + context, measured on the GTX 1070
+DEFAULT_MB = {"kokoro": 800, "chatterbox": 3300, "phonon": 0, "zonos3": 0, "tone": 0}      # worker peak + context, measured on the GTX 1070
 
 
 # GPU int8 incl. CUDA context *and* the encoder's working memory: large-v3-turbo measured 1088 MB once loaded,

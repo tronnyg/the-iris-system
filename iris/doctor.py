@@ -38,6 +38,21 @@ def _arch_ok(cap: list[int], archs: list[str]) -> bool:
     return False
 
 
+def _venv_cpu_only(name: str) -> tuple[bool, str]:
+    """Voice engines that run without torch (Phonon): the venv exists and its package imports."""
+    py = paths.venv_python(name)
+    if not py.exists():
+        return False, "venv missing"
+    if name == "zonos3":
+        built = paths.REPO / ".tools" / "zonos3" / "servers" / "ggml" / "build" / "zonos3-server"
+        return built.exists(), "CPU server built" if built.exists() else "server not built (setup.sh --tts zonos3)"
+    try:
+        out = subprocess.run([str(py), "-c", "import ptts"], capture_output=True, text=True, timeout=60)
+    except Exception as e:
+        return False, str(e)
+    return (out.returncode == 0), ("CPU only, no GPU memory" if out.returncode == 0 else "ptts not importable")
+
+
 def _venv_torch(name: str) -> tuple[bool, str]:
     py = paths.venv_python(name)
     if not py.exists():
@@ -153,8 +168,8 @@ def run(full: bool = False) -> bool:
         pass
 
     # voices
-    for engine in ("kokoro", "chatterbox"):
-        ok, detail = _venv_torch(engine)
+    for engine in ("kokoro", "chatterbox", "phonon", "zonos3"):
+        ok, detail = _venv_cpu_only(engine) if engine in ("phonon", "zonos3") else _venv_torch(engine)
         cur = engine == s.model("tts_engine")
         if not ok and cur:
             good = False
@@ -179,7 +194,7 @@ def run(full: bool = False) -> bool:
         from .tts.client import engine_load_options, make_tts, synth_opts
         from .util import wer
         stt = STT(s.model("stt", "base.en"))
-        for engine in ("kokoro", "chatterbox"):
+        for engine in ("kokoro", "chatterbox", "phonon", "zonos3"):
             if not paths.venv_python(engine).exists():
                 continue
             t = make_tts(engine)

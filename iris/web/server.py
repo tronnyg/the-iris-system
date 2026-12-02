@@ -56,7 +56,7 @@ def models_info(session) -> dict:
     from ..util import read_jsonl
     s = session.s if session is not None else Settings.load()
     current = session.llm.model if session is not None else s.model("llm")
-    url = session.llm.url if session is not None else ollama_url()
+    url = session.llm.url if session is not None and session.llm.url != "cli" else ollama_url()
     try:
         tags = requests.get(f"{url}/api/tags", timeout=5).json().get("models", [])
     except Exception:
@@ -88,6 +88,11 @@ def models_info(session) -> dict:
                     "bench": {"ttft_s": warm.get("ttft_s"), "tok_s": warm.get("tok_s"), "load_s": cold.get("load_s"),
                               "vram_mb": llm.get("vram_mb"), "num_ctx": llm.get("num_ctx"), "ts": llm.get("ts"),
                               "tools": f"{tools.get('passed')}/{tools.get('cases')}" if tools.get("cases") else None}})
+    from ..llm_cli import CLIModel, PRESETS
+    for name in PRESETS:
+        if CLIModel(name).has_model(name):
+            out.append({"name": name, "size_gb": 0, "params": "cloud", "quant": None, "family": "cli",
+                        "current": name == current, "fallback": False, "loaded_mb": None, "leaks": False, "bench": {}})
     out.sort(key=lambda m: (not m["current"], m["name"]))
     return {"current": current, "num_ctx": ctx, "models": out, "testing": getattr(session, "bench_running", None),
             "ollama": {"mode": ollama_ctl.config(s)["mode"], "url": url, "env": ollama_ctl.config(s)["env"]}}

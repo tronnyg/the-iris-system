@@ -740,7 +740,7 @@ def main(argv=None) -> None:
                         ("ui", cmd_ui, "talk with the web UI (same as `iris talk --ui`)")):
         p = add(name, fn, h)
         p.add_argument("--vad", action="store_true", help="hands-free (voice activity detection)")
-        p.add_argument("--engine", help="voice engine for this session: kokoro | chatterbox | tone")
+        p.add_argument("--engine", help="voice engine for this session: kokoro | chatterbox | phonon | zonos3 | tone")
         p.add_argument("--silent", action="store_true", help="text replies only, no voice")
         p.add_argument("--no-mic", action="store_true", help="typed input only")
         p.add_argument("--no-audio", action="store_true", help="no sound card (testing)")

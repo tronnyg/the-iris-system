@@ -33,6 +33,9 @@
     if (i.tools && i.tools.length) c.push([`TOOLS ${i.tools.length}${i.native_tools ? " native" : ""}`, true]);
     if (DEMO) c.unshift(["DEMO", false]);
     $("#chips").innerHTML = c.map(([t, on]) => `<span class="chip ${on ? "on" : ""}">${esc(t)}</span>`).join("");
+    const sel = $("#tts-engine");
+    sel.innerHTML = (i.tts_choices || [m.tts]).filter(Boolean).map((n) => `<option ${n === m.tts ? "selected" : ""}>${esc(n)}</option>`).join("");
+    sel.disabled = !m.tts || DEMO;
     $("#name").textContent = (i.name || "IRIS").toUpperCase();
     core.meta = { ...core.meta, model: (i.models || {}).llm || core.meta.model };
     $("#persona").textContent = i.persona ? `/ ${i.persona}` : "";
@@ -255,6 +258,10 @@
   }
   document.querySelectorAll("[data-jobs]").forEach((b) => b.addEventListener("click", () =>
     cmd({ cmd: "jobs", action: b.dataset.jobs, for: b.dataset.for }).then((r) => jobs(r.jobs))));
+  $("#tts-engine").addEventListener("change", (ev) => {
+    $("#tts-note").textContent = "loading…";
+    cmd({ cmd: "voice_engine", name: ev.target.value }).then((r) => { if (!r.ok) { $("#tts-note").textContent = r.error || "failed"; chips(); } });
+  });
   $("#mode-btn").addEventListener("click", () => cmd({ cmd: "mode" }));
   $("#wake-btn").addEventListener("click", () => cmd({ cmd: "wake" }));
   $("#quit-btn").addEventListener("click", () => { if (confirm("End this session?")) cmd({ cmd: "quit" }); });
@@ -413,6 +420,7 @@
       case "rated": markRated(e.turn, e.value); break;
       case "ptt": $("#ptt").classList.toggle("rec", !!e.recording); $("#ptt").textContent = e.recording ? "■ STOP" : "◉ TALK"; break;
       case "info": S.info = { ...S.info, ...e }; chips(); break;
+      case "voice_engine": $("#tts-note").textContent = e.ok ? "" : (e.error || "failed to load"); if (!e.ok) chips(); break;
       case "lists": refresh(); break;
       case "models": if (tabOpen("models")) loadModels(); break;
       case "sys": lastSys.gpu = e.gpu; sys({}); break;

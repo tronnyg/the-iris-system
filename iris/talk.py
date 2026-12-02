@@ -596,6 +596,7 @@ class Session:
                 "native_tools": bool(self.conv and self.conv.tools_native()),
                 "models": {"llm": self.llm.model, "stt": self.stt.name if self.stt else None,
                            "tts": self.engine if self.speak else None},
+                "tts_choices": self.s.model_spec("tts_engine").get("choices") or [],
                 "llm_url": self.llm.url, "turns": self.recent}
 
     def command(self, cmd: dict) -> dict:
@@ -661,6 +662,8 @@ class Session:
             return {"ok": True, "jobs": jobs.status()}
         if c == "model":
             return self.use_model(str(cmd.get("name") or ""))
+        if c == "voice_engine":
+            return self.use_voice(str(cmd.get("name") or ""))
         if c == "bench_model":
             return self.bench_model(str(cmd.get("name") or ""))
         if c == "quit":
@@ -673,8 +676,16 @@ class Session:
     def use_model(self, name: str) -> dict:
         """Switch the LLM now and save it to pod.yaml (a commit you can roll back)."""
         from .config import set_value
-        if not name or not self.llm.has_model(name):
-            return {"ok": False, "error": f"{name} is not installed on {self.llm.url}"}
+        from .llm_cli import CLIModel, is_cli
+        if is_cli(name):
+            return self.use_cli_model(name)
+        probe = self.llm if not is_cli(self.llm.model) else Ollama(name)
+        if not name or not probe.has_model(name):
+            return {"ok": False, "error": f"{name} is not installed on {probe.url}"}
+        if is_cli(self.llm.model):                       # back from a cloud CLI to a local model
+            self.llm = probe
+            if self.conv:
+                self.conv.llm = probe
         try:
             if set_value("models", "llm", name, self.s.root):
                 selfstore.commit(f"you switched the LLM to {name} (web UI)", files=["pods/voice/pod.yaml"], auto=False)
@@ -691,6 +702,75 @@ class Session:
         self.bus.publish("info", **self.info())
         self.bus.publish("models")
         return {"ok": True, "model": name}
+
+    def use_cli_model(self, name: str) -> dict:
+        """Run replies through a signed-in CLI (Claude Code, Codex) for this session only.
+
+        Not written to pod.yaml: the overnight loops build their own Ollama client from `models.llm`, and a
+        restart should come back local. The local model is unloaded to give its VRAM back."""
+        from .llm_cli import CLIModel
+        new = CLIModel(name)
+        if not new.has_model(name):
+            return {"ok": False, "error": f"{name} is not available (is the CLI installed and signed in?)"}
+        old = self.llm
+        self.llm = new
+        if self.conv:
+            self.conv.llm = new
+            self.conv._native_tools = None
+        if not hasattr(old, "keep_alive") or old.url != "cli":
+            threading.Thread(target=old.unload, daemon=True).start()
+        self.writer.event("model_switch", frm=old.model, to=name, source="ui", cloud=True)
+        self.bus.publish("info", **self.info())
+        self.bus.publish("models")
+        return {"ok": True, "model": name, "cloud": True}
+
+    def use_voice(self, name: str) -> dict:
+        """Switch the voice engine now (load it, then swap it in) and save it to pod.yaml.
+
+        The new engine loads in the background while the old one keeps speaking; the player resamples
+        whatever rate it returns, so only the worker is replaced. A voice that wouldn't fit the GPU next
+        to the language model is refused rather than swapped in (the same pre-flight as at boot)."""
+        from . import vram
+        from .config import set_value
+        if name not in (self.s.model_spec("tts_engine").get("choices") or []):
+            return {"ok": False, "error": f"{name} is not a voice engine"}
+        if not self.speak or self.conv is None or self.tts is None:
+            return {"ok": False, "error": "this session has no voice"}
+        if name == self.engine:
+            return {"ok": True, "engine": name}
+        if self.conv.busy():
+            return {"ok": False, "error": "IRIS is speaking; try again when it has finished"}
+        if not paths.venv_python(name).exists():
+            return {"ok": False, "error": f"{name} is not installed (./setup.sh --tts {name})"}
+        verdict = vram.check(name, self.s, self.llm)
+        if verdict.engine != name:
+            return {"ok": False, "error": verdict.reason}
+
+        def swap() -> None:
+            new = make_tts(name)
+            try:
+                info = new.load(engine_load_options(self.s, name), opts=synth_opts(self.s, name))
+            except Exception as e:
+                new.close(force=True)
+                self.bus.publish("voice_engine", ok=False, engine=name, error=str(e))
+                return
+            vram.learn(name, info.get("vram_mb"))
+            old, old_name = self.tts, self.engine
+            self.tts, self.engine, self.conv.tts = new, name, new
+            try:
+                if set_value("models", "tts_engine", name, self.s.root):
+                    selfstore.commit(f"you switched the voice to {name} (web UI)", files=["pods/voice/pod.yaml"],
+                                     auto=False)
+            except Exception as e:
+                log.warning("could not save the voice choice: %s", e)
+            self.s.overrides["model.tts_engine"] = name
+            old.close()
+            self.writer.event("model_switch", frm=old_name, to=name, source="ui", part="tts")
+            self.bus.publish("info", **self.info())
+            self.bus.publish("voice_engine", ok=True, engine=name)
+
+        threading.Thread(target=swap, daemon=True).start()
+        return {"ok": True, "engine": name, "loading": True}
 
     def bench_model(self, name: str) -> dict:
         """Measure one model now (speed, VRAM, tool choice, reasoning leak), in the background."""

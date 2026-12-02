@@ -196,3 +196,13 @@ everything (barge-in). It measures first-audio time, underruns (ran dry mid-repl
 behind), the largest gap, seconds played, and which chunks started (so the history stores only what was
 heard). `on_chunk_start` publishes the caption being spoken to the web UI. `FakeClockPlayer` "plays"
 without a sound card (`--no-audio`, tests).
+
+## 8. Voice engines and switching live
+
+Engines: `kokoro` (default, GPU ~0.8 GB), `chatterbox` (GPU ~3.3 GB, native laugh/sigh cues), `phonon` (31M, CPU, ~3.5x
+real time, no emotion control) and `zonos3` (ZONOS3-Mini through its C++/ggml server, CPU, 44.1 kHz, ~1.7x real time;
+the worker starts the server and it dies with the worker). Phonon and ZONOS3 need no GPU memory (`vram.DEFAULT_MB` 0).
+The web UI's Voice tab picks the engine (`voice_engine` command, `Session.use_voice`): the new engine loads in the
+background while the old one speaks, then replaces it and the choice is saved to `pod.yaml`; it is refused while IRIS
+is speaking or if the voice would not fit the GPU. The player resamples any engine's rate.
+See [ADR-0035](../adr/0035-more-voice-engines-and-a-live-switch.md).
