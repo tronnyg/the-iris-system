@@ -121,8 +121,9 @@ def set_option(engine: str, key: str, value, root: Path | None = None) -> bool:
         eng = start + 1
         extra = [f"    {k}: {'null' if v is None else _render(v)}" for k, v in template_defaults(engine).items() if k != key]
         lines[eng + 1:eng + 1] = extra
-    rendered = "null" if value is None else _render(value)
-    pat = re.compile(rf"^(    {re.escape(key)}:\s*)(\"[^\"]*\"|[^\s#]+)")
+    rendered = "null" if value is None else (f'"{value}"' if isinstance(value, str) else _render(value))
+    # the old value is a quoted string or everything up to a trailing comment (it may hold spaces, unquoted)
+    pat = re.compile(rf"^(    {re.escape(key)}:\s*)(\"[^\"]*\"|.*?)(?=\s+#|\s*$)")
     for i in range(eng + 1, len(lines)):
         if lines[i] and not lines[i].startswith("    "):
             break

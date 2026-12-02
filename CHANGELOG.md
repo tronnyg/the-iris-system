@@ -12,6 +12,7 @@ Entries before 2026-10-18 `docs/architecture-and-adrs` were reconstructed from t
 - A session now starts on Codex Luna (`models.session_llm`, `cli:codex:gpt-5.6-luna`) when that CLI is installed, else the local model; the loops, evals and replay still use `models.llm`. Set `session_llm` to `""` for local.
 
 ### Fixed
+- Voice settings: a voice name with spaces was appended to instead of replaced in pod.yaml (the list kept growing); the whole value is now replaced and quoted.
 - Voice settings: an agent whose pod.yaml lacks a `tts.<engine>` section (or any `tts:`) now gets it created from the template when you change a setting, instead of failing.
 - Voice switch: CPU-only engines (Phonon, ZONOS3) are no longer refused when the GPU is nearly full.
 

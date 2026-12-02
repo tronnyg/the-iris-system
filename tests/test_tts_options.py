@@ -62,3 +62,11 @@ def test_older_agent_without_the_engine_section(root):
     assert options.set_option("zonos3", "temperature", 0.5, root)
     z = yaml.safe_load(p.read_text())["tts"]["zonos3"]
     assert z["temperature"] == 0.5 and z["device"] == "cpu"
+
+
+def test_value_with_spaces_is_replaced_whole(root):
+    p = root / "pods/voice/pod.yaml"
+    p.write_text(p.read_text().replace('voice: "Savannah en American F 1" #', 'voice: savannah en american f 1 #'))
+    options.set_option("zonos3", "voice", "british f 1 en announcer", root)
+    options.set_option("zonos3", "voice", "thaddeus en announcervoice m 1", root)
+    assert yaml.safe_load(p.read_text())["tts"]["zonos3"]["voice"] == "thaddeus en announcervoice m 1"
