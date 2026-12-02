@@ -52,3 +52,13 @@ def test_mix_validated(root):
     assert options.set_option("kokoro", "voice", "af_heart:70,bf_emma:30", root)
     with pytest.raises(ValueError):
         options.set_option("kokoro", "voice", "bad voice!", root)
+
+
+def test_older_agent_without_the_engine_section(root):
+    p = root / "pods/voice/pod.yaml"
+    d = yaml.safe_load(p.read_text())
+    del d["tts"]["zonos3"]
+    p.write_text(yaml.safe_dump(d))
+    assert options.set_option("zonos3", "temperature", 0.5, root)
+    z = yaml.safe_load(p.read_text())["tts"]["zonos3"]
+    assert z["temperature"] == 0.5 and z["device"] == "cpu"

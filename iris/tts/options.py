@@ -51,10 +51,20 @@ def clone_clips(root: Path) -> list[str]:
     return found
 
 
+def template_defaults(engine: str) -> dict:
+    """The repo template's values for an engine (an older agent's pod.yaml may not have the section yet)."""
+    import yaml
+    try:
+        t = yaml.safe_load((paths.REPO / "self_template/pods/voice/pod.yaml").read_text()) or {}
+    except OSError:
+        return {}
+    return dict((t.get("tts") or {}).get(engine) or {})
+
+
 def describe(settings, engine: str, voices: list[str] | None = None) -> list[dict]:
     """Controls for one engine with their current values (`voices` = names the loaded engine reported).
     Every voice-like setting comes back as a list to pick from, so nothing has to be typed."""
-    cur = settings.tts_options(engine)
+    cur = {**template_defaults(engine), **settings.tts_options(engine)}
     out = []
     for key, spec in SCHEMA.get(engine, {}).items():
         row = dict(spec, key=key, value=cur.get(key))
@@ -101,11 +111,16 @@ def set_option(engine: str, key: str, value, root: Path | None = None) -> bool:
     value = coerce(engine, key, value)
     path = root / "pods/voice/pod.yaml"
     lines = path.read_text().split("\n")
-    try:
-        start = next(i for i, l in enumerate(lines) if l.startswith("tts:"))
-        eng = next(i for i in range(start + 1, len(lines)) if re.match(rf"^  {re.escape(engine)}:\s*(#.*)?$", lines[i]))
-    except StopIteration:
-        raise KeyError(f"tts.{engine} not in pod.yaml") from None
+    if not any(l.startswith("tts:") for l in lines):                 # older agents: no tts section yet
+        lines += ["", "tts:"]
+    start = next(i for i, l in enumerate(lines) if l.startswith("tts:"))
+    pat_eng = re.compile(rf"^  {re.escape(engine)}:\s*(#.*)?$")
+    eng = next((i for i in range(start + 1, len(lines)) if pat_eng.match(lines[i])), None)
+    if eng is None:                                                  # ...or no section for this engine: copy the template's
+        lines.insert(start + 1, f"  {engine}:")
+        eng = start + 1
+        extra = [f"    {k}: {'null' if v is None else _render(v)}" for k, v in template_defaults(engine).items() if k != key]
+        lines[eng + 1:eng + 1] = extra
     rendered = "null" if value is None else _render(value)
     pat = re.compile(rf"^(    {re.escape(key)}:\s*)(\"[^\"]*\"|[^\s#]+)")
     for i in range(eng + 1, len(lines)):
