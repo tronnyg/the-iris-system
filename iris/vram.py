@@ -144,6 +144,8 @@ def llm_need_mb(llm) -> tuple[int, bool]:
     really holds on the GPU (remembered). Otherwise what
     it took last time, or the benchmark's figure, or as a last resort the size of its weights: that
     over-counts models whose weights are mostly embeddings (gemma4 e4b: 7 GB on disk, 3 GB on the card)."""
+    if getattr(llm, "url", "") == "cli":
+        return 0, True                      # a cloud CLI takes no GPU memory
     key = f"llm:{llm.model}"
     try:
         for m in llm.running():

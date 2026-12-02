@@ -15,6 +15,7 @@ def iris_home(tmp_path, monkeypatch):
     monkeypatch.setenv("IRIS_OLLAMA", "external")      # never start IRIS's own Ollama in tests
     monkeypatch.setenv("IRIS_OLLAMA_SYSTEMD", "0")
     monkeypatch.delenv("IRIS_OLLAMA_URL", raising=False)
+    monkeypatch.setenv("IRIS_SESSION_LLM", "")          # tests use the fake local model, never a signed-in CLI
     monkeypatch.setenv("IRIS_NOTIFY", "0")             # no desktop notifications
     # Hermetic on a real machine too: no downloaded models, no network (else a test night run
     # loads the real large-v3-turbo and queries PyPI/Hugging Face, and takes many minutes)

@@ -206,3 +206,10 @@ The web UI's Voice tab picks the engine (`voice_engine` command, `Session.use_vo
 background while the old one speaks, then replaces it and the choice is saved to `pod.yaml`; it is refused while IRIS
 is speaking or if the voice would not fit the GPU. The player resamples any engine's rate.
 See [ADR-0035](../adr/0035-more-voice-engines-and-a-live-switch.md).
+
+## 9. Per-engine settings
+
+Each engine has different settings, so the Voice tab builds its controls from `iris/tts/options.py` (`SCHEMA`: Kokoro
+voice mix and accent; Chatterbox variant, temperature, exaggeration, clone clip; Phonon voice and temperature;
+ZONOS3 device, voice and temperature). A change (`voice_option` command) is validated, written in place to
+`pods/voice/pod.yaml` `tts.<engine>` (comments kept), committed to the self store, and the engine reloads.

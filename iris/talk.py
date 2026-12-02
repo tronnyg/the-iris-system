@@ -32,6 +32,7 @@ from .audio import FakeClockPlayer, Player, Recorder, Utterance, VADConfig
 from .config import Settings
 from .events import Bus
 from .llm import Ollama
+from .llm_cli import is_cli
 from .memory import Memory
 from .pipeline import Conversation, feedback_command, llm_options
 from .stt import STT, is_filler
@@ -84,7 +85,7 @@ class Session:
         self.tts_device: str | None = None
         self.writer = TraceWriter()
         self.memory = Memory()
-        self.llm = Ollama(self.s.model("llm", "qwen3:4b"))
+        self.llm = self._starting_llm()
         self.stt: STT | None = None
         self.tts = None
         self.player: Player | None = None
@@ -102,13 +103,28 @@ class Session:
         self.follow_up_s = float(wcfg.get("follow_up_s", 12))
         self.awake_until = 0.0
 
+    def _starting_llm(self):
+        """The model a session starts on: `models.session_llm` (a `cli:` name, default Codex Luna) if that CLI is
+        installed, else the local `models.llm`. Only this session uses it; the loops always use `models.llm`."""
+        from .llm_cli import CLIModel
+        want = os.environ.get("IRIS_SESSION_LLM")                 # "" forces the local model (tests, scripts)
+        if want is None:
+            want = str(self.s.model("session_llm", "cli:codex:gpt-5.6-luna") or "")
+        if is_cli(want):
+            cli = CLIModel(want)
+            if cli.has_model(want):
+                return cli
+        return Ollama(self.s.model("llm", "qwen3:4b"))
+
     # -- startup ------------------------------------------------------------------------
     def boot(self) -> None:
         name = self.s.display_name
         print(f"[{paths.agent()}] booting {name} (persona: {self.s.persona_name}) ...", flush=True)
-        if not self.llm.available():
+        if is_cli(self.llm.model):
+            print(f"  brain: {self.llm.model} (signed-in CLI; no local model loaded)", flush=True)
+        elif not self.llm.available():
             raise SystemExit("Ollama isn't running. Start it (systemctl start ollama, or `ollama serve`).")
-        if not self.llm.has_model():
+        if not is_cli(self.llm.model) and not self.llm.has_model():
             raise SystemExit(f"Ollama model {self.llm.model} isn't downloaded. Run: ollama pull {self.llm.model}")
         self._preempt_jobs()
         self.vram_notice = ""
@@ -587,6 +603,29 @@ class Session:
                 self.bus.publish("state", state=state, mic=cur[1], out=cur[2])
                 last = cur
 
+    def _tts_settings(self) -> list[dict]:
+        from .tts.options import describe
+        if not self.speak or self.engine == "tone":
+            return []
+        voices = (getattr(self.tts, "info", None) or {}).get("voices")
+        return describe(self.s, self.engine, voices)
+
+    def voice_option(self, key: str, value) -> dict:
+        """Change one setting of the current voice engine: save it to pod.yaml, then reload the engine."""
+        from .tts import options
+        try:
+            changed = options.set_option(self.engine, key, value, self.s.root)
+        except (KeyError, ValueError) as e:
+            return {"ok": False, "error": str(e)}
+        if changed:
+            try:
+                selfstore.commit(f"you set {self.engine} {key} (web UI)", files=["pods/voice/pod.yaml"], auto=False)
+            except Exception as e:
+                log.warning("could not save the voice setting: %s", e)
+            self.s.pod = Settings.load().pod
+            return self.use_voice(self.engine, reload=True)
+        return {"ok": True, "engine": self.engine}
+
     def info(self) -> dict:
         tools = list(self.conv.tools) if self.conv else []
         return {"name": self.s.display_name, "persona": self.s.persona_name, "agent": paths.agent(),
@@ -597,6 +636,7 @@ class Session:
                 "models": {"llm": self.llm.model, "stt": self.stt.name if self.stt else None,
                            "tts": self.engine if self.speak else None},
                 "tts_choices": self.s.model_spec("tts_engine").get("choices") or [],
+                "tts_settings": self._tts_settings(),
                 "llm_url": self.llm.url, "turns": self.recent}
 
     def command(self, cmd: dict) -> dict:
@@ -662,6 +702,8 @@ class Session:
             return {"ok": True, "jobs": jobs.status()}
         if c == "model":
             return self.use_model(str(cmd.get("name") or ""))
+        if c == "voice_option":
+            return self.voice_option(str(cmd.get("key") or ""), cmd.get("value"))
         if c == "voice_engine":
             return self.use_voice(str(cmd.get("name") or ""))
         if c == "bench_model":
@@ -724,7 +766,7 @@ class Session:
         self.bus.publish("models")
         return {"ok": True, "model": name, "cloud": True}
 
-    def use_voice(self, name: str) -> dict:
+    def use_voice(self, name: str, reload: bool = False) -> dict:
         """Switch the voice engine now (load it, then swap it in) and save it to pod.yaml.
 
         The new engine loads in the background while the old one keeps speaking; the player resamples
@@ -736,14 +778,14 @@ class Session:
             return {"ok": False, "error": f"{name} is not a voice engine"}
         if not self.speak or self.conv is None or self.tts is None:
             return {"ok": False, "error": "this session has no voice"}
-        if name == self.engine:
+        if name == self.engine and not reload:
             return {"ok": True, "engine": name}
         if self.conv.busy():
             return {"ok": False, "error": "IRIS is speaking; try again when it has finished"}
         if not paths.venv_python(name).exists():
             return {"ok": False, "error": f"{name} is not installed (./setup.sh --tts {name})"}
         verdict = vram.check(name, self.s, self.llm)
-        if verdict.engine != name:
+        if verdict.engine != name and not reload:
             return {"ok": False, "error": verdict.reason}
 
         def swap() -> None:

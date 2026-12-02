@@ -28,9 +28,10 @@ environment variable the code reads is listed here.
 | Key | Default | Tier | Meaning |
 |---|---|---|---|
 | `llm` | `qwen3:4b` (template; the live agent uses `gemma4:e4b-it-qat-vision`, gemma4 without its audio encoder) | approve | the Ollama model for conversation |
+| `session_llm` | `cli:codex:gpt-5.6-luna` | approve | what a live session starts on (a signed-in CLI); `""` or a missing CLI = the local `llm`. Loops and evals ignore it |
 | `llm_fallback` | unset | — | first choice when the leak guard switches models |
 | `stt` | `base.en` (template; live `small.en@gpu`) | auto | speech recogniser; `choices` lists what the night loop compares; `@gpu` suffix = on the GPU |
-| `tts_engine` | `kokoro` | approve | `kokoro` or `chatterbox` (`tone` for tests) |
+| `tts_engine` | `kokoro` | approve | `kokoro`, `chatterbox`, `phonon` or `zonos3` (`tone` for tests); per-engine options live under `tts.<engine>` |
 
 ### `knobs` (bounded; `auto` ones are tuned overnight with rollback)
 
@@ -159,6 +160,7 @@ keys you want to change need to be present. Page [15](15-autopilot.md).
 | `IRIS_AGENT` | agent name (default `iris`; `--agent` wins) |
 | `IRIS_OLLAMA` | force `managed` or `external` |
 | `IRIS_OLLAMA_URL` | set by `ollama_ctl.ensure()`: the URL every client uses |
+| `IRIS_SESSION_LLM` | the model a session starts on (`cli:...`); empty = the local `models.llm` (tests set it empty) |
 | `IRIS_OLLAMA_SYSTEMD` | `0` = don't use a transient systemd unit (tests) |
 | `OLLAMA_HOST` | the system Ollama (external mode, fallback) |
 | `OLLAMA_MODELS` | model store for the managed instance |

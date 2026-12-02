@@ -36,6 +36,19 @@
     const sel = $("#tts-engine");
     sel.innerHTML = (i.tts_choices || [m.tts]).filter(Boolean).map((n) => `<option ${n === m.tts ? "selected" : ""}>${esc(n)}</option>`).join("");
     sel.disabled = !m.tts || DEMO;
+    const box = $("#tts-opts");
+    if (!box.contains(document.activeElement)) {       // don't rebuild a control while it is being used
+      box.innerHTML = (i.tts_settings || []).map((o) => {
+        const id = `to-${o.key}`, v = o.value == null ? "" : o.value;
+        const ctl = o.kind === "choice"
+          ? `<select id="${id}" data-o="${esc(o.key)}">${o.choices.map((c) => `<option ${c === v ? "selected" : ""}>${esc(c)}</option>`).join("")}</select>`
+          : o.kind === "number"
+            ? `<input id="${id}" data-o="${esc(o.key)}" type="number" min="${o.min}" max="${o.max}" step="${o.step}" value="${v}">`
+            : `<input id="${id}" data-o="${esc(o.key)}" type="text" value="${esc(v)}"${o.suggest ? ` list="${id}-l"` : ""}>` +
+              (o.suggest ? `<datalist id="${id}-l">${o.suggest.map((c) => `<option value="${esc(c)}">`).join("")}</datalist>` : "");
+        return `<div class="knob"><label for="${id}"><span>${esc(o.label)}</span></label>${ctl}</div>`;
+      }).join("");
+    }
     $("#name").textContent = (i.name || "IRIS").toUpperCase();
     core.meta = { ...core.meta, model: (i.models || {}).llm || core.meta.model };
     $("#persona").textContent = i.persona ? `/ ${i.persona}` : "";
@@ -261,6 +274,13 @@
   $("#tts-engine").addEventListener("change", (ev) => {
     $("#tts-note").textContent = "loading…";
     cmd({ cmd: "voice_engine", name: ev.target.value }).then((r) => { if (!r.ok) { $("#tts-note").textContent = r.error || "failed"; chips(); } });
+  });
+  $("#tts-opts").addEventListener("change", (ev) => {
+    const el = ev.target.closest("[data-o]");
+    if (!el) return;
+    $("#tts-note").textContent = "reloading the voice…";
+    cmd({ cmd: "voice_option", key: el.dataset.o, value: el.type === "number" ? Number(el.value) : el.value })
+      .then((r) => { if (!r.ok) $("#tts-note").textContent = r.error || "failed"; });
   });
   $("#mode-btn").addEventListener("click", () => cmd({ cmd: "mode" }));
   $("#wake-btn").addEventListener("click", () => cmd({ cmd: "wake" }));

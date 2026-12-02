@@ -13,7 +13,8 @@ resources:
   constraints: [pascal_sm61, no_flash_attn, no_bf16]
 
 models:
-  llm: {value: "qwen3:4b", tier: approve}
+  llm: {value: "qwen3:4b", tier: approve}              # the local model: the night loops, evals and replay always use this
+  session_llm: {value: "cli:codex:gpt-5.6-luna", tier: approve}   # what a live session starts on (signed-in CLI); "" = the local model
   stt: {value: "base.en", choices: [tiny.en, base.en, small.en, distil-small.en, moonshine/tiny, moonshine/base, small.en@gpu, large-v3-turbo@gpu], tier: auto}
   tts_engine: {value: kokoro, choices: [kokoro, chatterbox, phonon, zonos3], tier: approve}
 

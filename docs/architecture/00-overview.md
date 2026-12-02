@@ -224,6 +224,7 @@ Kept complete by `tests/test_docs.py`: a new module without a row here fails the
 | `iris/tts/__init__.py` | package marker | 04 |
 | `iris/tts/client.py` | core-side handle on a TTS worker; tone engine; synth options | [04](04-speaking.md) |
 | `iris/tts/worker.py` | the worker process (runs inside an engine venv) | [04](04-speaking.md) |
+| `iris/tts/options.py` | per-engine voice settings (schema, write to pod.yaml) | [04](04-speaking.md) |
 | `iris/tts/engines/__init__.py` | the engine contract | [04](04-speaking.md) |
 | `iris/tts/engines/kokoro.py` | Kokoro-82M engine | [04](04-speaking.md) |
 | `iris/tts/engines/chatterbox.py` | Chatterbox (turbo / original) engine | [04](04-speaking.md) |
